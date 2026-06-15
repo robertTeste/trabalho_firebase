@@ -6,14 +6,12 @@ import {
     View,
 } from 'react-native';
 
-import { supabase } from '@/lib/supabase';
+import { db } from '../lib/firebase'; // Ajuste o caminho se o seu firebase.ts estiver em outra pasta
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from "react";
 import Toast from 'react-native-toast-message';
 import { useIsFocused } from "@react-navigation/native";
-
-// Estamos aqui
-//router.replace('/home');
 
 export default function Alterar() {
 
@@ -22,82 +20,111 @@ export default function Alterar() {
     const [email, setEmail] = useState("");
     const [loading, setLoading] = useState(false);
     
-    const {id} = useLocalSearchParams();
+    // O Expo Router entrega o ID como string
+    const { id } = useLocalSearchParams();
 
     const isFocused = useIsFocused();
     
-    useEffect(() =>{
-        if(isFocused){
+    useEffect(() => {
+        if (isFocused && id) {
             consultarAluno();
         }
-    },[isFocused]);
+    }, [isFocused]);
 
-    async function consultarAluno(){
-        const { data, error } = await supabase
-            .from('tb_alunos')
-            .select('*').eq('id', id).single();
-        
-        if(error){
+    async function consultarAluno() {
+        try {
+            // Referência do documento na coleção "aluno" (singular) usando o ID
+            const docRef = doc(db, "aluno", id as string);
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                setNome(data.nome ? data.nome : "");
+                // Converte para string para o TextInput aceitar sem dar erro
+                setIdade(data.idade !== undefined ? String(data.idade) : "");
+                setEmail(data.email ? data.email : "");
+            } else {
+                Toast.show({
+                    type: 'error',
+                    text1: 'Erro!',
+                    text2: 'Aluno não encontrado no banco.'
+                });
+            }
+        } catch (error: any) {
             Toast.show({
                 type: 'error',
                 text1: 'Erro!',
-                text2: 'Não foi possível consultar o aluno'
-            })
+                text2: 'Não foi possível consultar o aluno.'
+            });
         }
-
-        setNome(data.nome ? data.nome : "");
-        setIdade(data.idade ?? "");
-        setEmail(data.email ?? "");
     }
 
     async function alterarAluno() {
-        setLoading(true)
-        const { data, error } = await supabase
-            .from('tb_alunos')
-            .update([
-                { nome: nome, idade: idade, email:email },
-            ])
-            .eq('id', id)
-            .select()
-        if (error) {
+        setLoading(true);
+        try {
+            // Referência do documento que será atualizado
+            const docRef = doc(db, "aluno", id as string);
+
+            // Executa a atualização no Firebase
+            await updateDoc(docRef, {
+                nome: nome,
+                idade: Number(idade), // Convertendo a string do input para número (int64)
+                email: email
+            });
+
             Toast.show({
-                type: 'error',
-                text1: 'Erro!',
-                text2: 'Alteração não realizada' + error.message
-            })
-            setLoading(false)
-        } else {
-           Toast.show({
                 type: 'success',
                 text1: 'Sucesso!',
                 text2: 'Alteração Realizada com Sucesso'
-            })
+            });
+            
+            setLoading(false);
+        } catch (error: any) {
+            Toast.show({
+                type: 'error',
+                text1: 'Erro!',
+                text2: 'Alteração não realizada: ' + error.message
+            });
+            setLoading(false);
         }
     }
 
     return (
         <View style={styles.container}>
             <Text style={styles.aula}>Alteração de Aluno</Text>
+            
             <TextInput
                 style={styles.input}
                 value={nome}
                 onChangeText={setNome}
+                placeholder="Nome do Aluno"
             />
 
             <TextInput
                 style={styles.input}
                 value={idade}
                 onChangeText={setIdade}
+                keyboardType="numeric" // Facilita a digitação abrindo o teclado numérico
+                placeholder="Idade"
             />
 
             <TextInput
                 style={styles.input}
                 value={email}
                 onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="E-mail"
             />
-            <TouchableOpacity style={[styles.button, loading && styles.buttonDisabled]} onPress={alterarAluno}>
-                <Text style={styles.title}>Alterar</Text>
+            
+            <TouchableOpacity 
+                style={[styles.button, loading && styles.buttonDisabled]} 
+                onPress={alterarAluno}
+                disabled={loading}
+            >
+                <Text style={styles.title}>{loading ? "Salvando..." : "Alterar"}</Text>
             </TouchableOpacity>
+            
             <Toast />
         </View>
     );
@@ -138,9 +165,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         paddingTop: 20,
-
     },
     buttonDisabled: {
         backgroundColor: 'gray',
     }
-})  
+});

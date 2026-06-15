@@ -1,96 +1,98 @@
-import { supabase } from "@/lib/supabase";
 import { useEffect, useState } from "react";
 import { useIsFocused } from "@react-navigation/native";
 import { FlatList, StyleSheet, Text, View, TouchableOpacity } from "react-native";
 import Toast from "react-native-toast-message";
 import { router } from "expo-router";
+// Importe a instância do 'db' que criamos no seu firebase.ts
+import { db } from "@/lib/firebase"; 
+import { collection, getDocs, deleteDoc, doc, query, orderBy } from "firebase/firestore";
 
-interface Aluno{
-    id: number;
+interface Aluno {
+    id: string; // Firestore usa string para IDs
     nome: string;
     idade: number;
     email: string;
 }
 
-export default function Consultar(){
+export default function Consultar() {
     const [alunos, setAlunos] = useState<Aluno[]>([]);
     const isFocused = useIsFocused();
 
-    useEffect(() =>{
-        if(isFocused){
+    useEffect(() => {
+        if (isFocused) {
             getAlunos();
         }
-    },[isFocused]);
+    }, [isFocused]);
 
-    async function getAlunos(){
-        let { data: alunos, error } = await supabase
-            .from("tb_alunos")
-            .select("*")
-            .order("nome", { ascending: true });
-        
-        if(error){
+    async function getAlunos() {
+        try {
+            // Cria a referência da coleção e a query de ordenação
+            const q = query(collection(db, "tb_alunos"), orderBy("nome", "asc"));
+            const querySnapshot = await getDocs(q);
+            
+            const listaAlunos: Aluno[] = [];
+            querySnapshot.forEach((doc) => {
+                listaAlunos.push({ id: doc.id, ...doc.data() } as Aluno);
+            });
+            
+            setAlunos(listaAlunos);
+        } catch (error) {
             Toast.show({
                 type: "error",
                 text1: "Erro",
                 text2: "Erro ao consultar dados!"
-            })
-        }else{
-            setAlunos(alunos as Aluno[]);
+            });
         }
     }
 
-    async function deleteAluno(id: number){
-        let { error } = await supabase
-            .from("tb_alunos")
-            .delete().eq("id", id);
-        if(!error){
+    async function deleteAluno(id: string) {
+        try {
+            await deleteDoc(doc(db, "tb_alunos", id));
             Toast.show({
                 type: "success",
                 text1: "Sucesso",
                 text2: "Aluno deletado com sucesso!"
-            })
-        }else{
+            });
+            getAlunos();
+        } catch (error) {
             Toast.show({
                 type: "error",
                 text1: "Erro",
-                text2: "Aluno não foi excluido!"
-            })   
+                text2: "Aluno não foi excluído!"
+            });
         }
-        getAlunos();
     }
 
-    async function upateAluno(id: number){
-        router.push({pathname:'/(tabs)/alterar', params: { id }});
+    async function updateAluno(id: string) {
+        router.push({ pathname: '/(tabs)/alterar', params: { id } });
     }
 
-    return(
+    return (
         <View style={styles.container}>
             <FlatList
                 data={alunos}
-                keyExtractor={(item: Aluno) => item.id.toString()}
+                keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
-                    <View>
+                    <View style={styles.item}>
                         <Text>{item.nome}</Text>
                         <Text>{item.idade}</Text>
                         <Text>{item.email}</Text>
-                        <TouchableOpacity onPress={() => upateAluno(item.id)}>
-                            <Text>Alterar</Text>
+                        <TouchableOpacity onPress={() => updateAluno(item.id)}>
+                            <Text style={styles.btnText}>Alterar</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={() => deleteAluno(item.id)}>
-                            <Text>Deletar</Text>
+                            <Text style={styles.btnText}>Deletar</Text>
                         </TouchableOpacity>
                     </View>
                 )}
             />
             <Toast />
         </View>
-    )
+    );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: "#fff",
-        color: "#000",
-    }
-})
+    container: { flex: 1, backgroundColor: "#fff", padding: 20 },
+    item: { padding: 10, borderBottomWidth: 1, borderColor: '#ccc' },
+    btnText: { color: 'blue', marginTop: 5 }
+});
