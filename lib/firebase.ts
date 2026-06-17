@@ -2,15 +2,15 @@ import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth"; 
 import { getFirestore } from "firebase/firestore"; 
 
-// Sua configuração oficial e corrigida do Firebase
+// Configuração segura que lê os dados do arquivo .env
 const firebaseConfig = {
-  apiKey: "AIzaSyC2Kcpjg-mOMGCuPqzxH_whBcHBVEAQlbs", // Chave 100% correta agora!
-  authDomain: "aula3atividade4.firebaseapp.com",
-  projectId: "aula3atividade4",
-  storageBucket: "aula3atividade4.firebasestorage.app",
-  messagingSenderId: "964511216103",
-  appId: "1:964511216103:web:377b1a6051d8aceb9d4d42",
-  measurementId: "G-JSHKVVXZ04"
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID
 };
 
 // Inicializa o Firebase
