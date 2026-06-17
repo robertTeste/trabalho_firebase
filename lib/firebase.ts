@@ -1,10 +1,10 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, Auth } from "firebase/auth";
-import { getFirestore, Firestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth"; 
+import { getFirestore } from "firebase/firestore"; 
 
-// Configuração única do seu projeto Firebase (retirada do seu console)
+// Sua configuração oficial e corrigida do Firebase
 const firebaseConfig = {
-  apiKey: "AIzaSyC2Kcpjg-mOMGCuPqzxH_whBCHBVEAQLbs",
+  apiKey: "AIzaSyC2Kcpjg-mOMGCuPqzxH_whBcHBVEAQlbs", // Chave 100% correta agora!
   authDomain: "aula3atividade4.firebaseapp.com",
   projectId: "aula3atividade4",
   storageBucket: "aula3atividade4.firebasestorage.app",
@@ -16,6 +16,6 @@ const firebaseConfig = {
 // Inicializa o Firebase
 const app = initializeApp(firebaseConfig);
 
-// Inicializa e exporta os serviços com tipagem para usar no restante do projeto
-export const auth: Auth = getAuth(app);
-export const db: Firestore = getFirestore(app);
+// Inicializa e exporta os serviços para o seu Login e Cadastro usarem
+export const auth = getAuth(app);
+export const db = getFirestore(app);

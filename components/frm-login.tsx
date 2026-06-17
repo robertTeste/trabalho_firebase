@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
-import { auth } from "../lib/firebase"; // Certifique-se de que este caminho aponta para o seu arquivo firebase.ts
+import { auth } from '@/lib/firebase';// Certifique-se de que este caminho aponta para o seu arquivo firebase.ts
 import { signInWithEmailAndPassword } from "firebase/auth";
 
 export default function Login() {
@@ -17,23 +17,24 @@ export default function Login() {
 
         setLoading(true);
         try {
-            // Comunicação com o Firebase Auth
             await signInWithEmailAndPassword(auth, usuario, senha);
             
-            // Sucesso: redireciona para o grupo de abas principais
-            router.replace('/(tabs)');
+            setLoading(false); // <--- ADICIONE ISTO AQUI
+            Alert.alert("Sucesso!", "Conta criada com sucesso.");
+            
+            if (router.canGoBack()) {
+                router.back();
+            }
         } catch (error: any) {
             setLoading(false);
             
-            // Tratamento inteligente de mensagens de erro do Firebase
+            // ADICIONE ESTA LINHA PARA VER O ERRO REAL:
+            console.log("Erro Firebase (Login):", error.code, error.message);
+            
             if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-                Alert.alert("Erro!", "E-mail ou senha inválidos.");
-            } else if (error.code === 'auth/invalid-email') {
-                Alert.alert("Erro!", "O formato do e-mail digitado é inválido.");
-            } else if (error.code === 'auth/network-request-failed') {
-                Alert.alert("Erro de Rede", "Não foi possível conectar ao servidor. Verifique sua internet.");
+                alert("Erro! E-mail ou senha inválidos."); // Use 'alert' minúsculo na Web para garantir
             } else {
-                Alert.alert("Erro!", "Ocorreu um erro inesperado ao tentar fazer login.");
+                alert("Erro: " + error.message);
             }
         }
     }

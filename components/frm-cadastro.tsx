@@ -1,94 +1,93 @@
 import { useState } from "react";
-import { 
-    View, 
-    Text, 
-    TextInput, 
-    TouchableOpacity, 
-    StyleSheet, 
-    Alert 
-} from 'react-native';
-import { router } from 'expo-router';
-import { auth } from '@/lib/firebase'; 
-// Mudamos o import aqui: de signIn para createUser
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { auth, db } from '@/lib/firebase'; 
+import { doc, setDoc } from "firebase/firestore"; 
+import { signOut } from 'firebase/auth'; // Importado para permitir o Logout
 
-export default function Cadastro() { // Nome alterado para Cadastro
-    const [usuario, setUsuario] = useState("");
-    const [senha, setSenha] = useState("");
+export default function CadastroComplementar() {
+    const [idade, setIdade] = useState("");
+    const [moradia, setMoradia] = useState("");
     const [loading, setLoading] = useState(false);
 
-    async function fazCadastro() { // Nome da função alterado
-        if (!usuario || !senha) {
-            Alert.alert("Atenção", "Preencha o e-mail e a senha para criar sua conta.");
+    // Função para o botão "Sair" do topo direito
+    async function handleSignOut() {
+        try {
+            await signOut(auth);
+            // O RootLayout percebe que deslogou e te manda de volta para o Login
+        } catch (error) {
+            console.error("Erro ao deslogar:", error);
+        }
+    }
+
+    async function salvarDadosComplementares() {
+        if (!idade || !moradia) {
+            Alert.alert("Atenção", "Preencha a idade e a moradia para continuar.");
             return;
         }
 
-        if (senha.length < 6) {
-            Alert.alert("Atenção", "O Firebase exige que a senha tenha no mínimo 6 caracteres.");
+        const currentUser = auth.currentUser;
+        if (!currentUser) {
+            Alert.alert("Erro", "Nenhum usuário logado encontrado.");
             return;
         }
 
         setLoading(true);
         try {
-            // Tenta CRIAR o usuário no Firebase Auth
-            await createUserWithEmailAndPassword(auth, usuario, senha);
-            
-            Alert.alert("Sucesso!", "Conta criada com sucesso.");
-            
-            // O RootLayout (app/_layout.tsx) vai perceber que o usuário logou 
-            // e vai jogá-lo automaticamente para a /(tabs). 
-            // Se preferir, você pode fechar o modal ou voltar a tela:
-            if (router.canGoBack()) {
-                router.back();
-            }
+            await setDoc(doc(db, "usuarios", currentUser.uid), {
+                idade: idade,
+                moradia: moradia,
+                email: currentUser.email,
+                cadastroCompleto: true
+            });
+
+            setLoading(false);
+            Alert.alert("Sucesso!", "Informações salvas com sucesso.");
         } catch (error: any) {
-            // Tratamento de erros comuns do Firebase
-            if (error.code === 'auth/email-already-in-use') {
-                Alert.alert("Erro", "Este e-mail já está cadastrado.");
-            } else if (error.code === 'auth/invalid-email') {
-                Alert.alert("Erro", "O formato do e-mail é inválido.");
-            } else {
-                Alert.alert("Erro", "Não foi possível criar a conta. Tente novamente.");
-            }
+            console.error("Erro ao salvar no Firestore:", error);
+            Alert.alert("Erro", "Não foi possível salvar os dados.");
             setLoading(false);
         }
     }
 
     return (
         <View style={styles.container}>
-            <Text style={styles.title}>Criar Nova Conta</Text>
+            
+            {/* Botão de Sair no Canto Superior Direito */}
+            <TouchableOpacity style={styles.topRightButton} onPress={handleSignOut}>
+                <Text style={styles.topRightButtonText}>Sair</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.title}>Cadastro Complementar</Text>
+            <Text style={styles.subtitle}>O Login funcionou! Agora insira os dados abaixo:</Text>
             
             <TextInput
                 style={styles.input}
-                placeholder="Digite seu E-mail"
-                value={usuario}
-                onChangeText={setUsuario}
-                keyboardType="email-address"
-                autoCapitalize="none"
+                placeholder="Digite sua Idade"
+                value={idade}
+                onChangeText={setIdade}
+                keyboardType="numeric"
             />
             
             <TextInput
                 style={styles.input}
-                placeholder="Digite sua Senha (mínimo 6 dígitos)"
-                value={senha}
-                onChangeText={setSenha}
-                secureTextEntry
+                placeholder="Onde você mora? (Ex: São Paulo - SP)"
+                value={moradia}
+                onChangeText={setMoradia}
             />
             
             <TouchableOpacity 
                 style={[styles.button, loading && styles.buttonDisabled]} 
-                onPress={fazCadastro}
+                onPress={salvarDadosComplementares}
                 disabled={loading}
             >
                 <Text style={styles.buttonText}>
-                    {loading ? "Criando conta..." : "Cadastrar"}
+                    {loading ? "Salvando dados..." : "Concluir Cadastro"}
                 </Text>
             </TouchableOpacity>
         </View>
     );
 }
 
-// Os estilos (styles) permanecem exatamente os mesmos que você criou!
 const styles = StyleSheet.create({
     container: {
         flex: 1,
@@ -96,11 +95,33 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         padding: 20,
+        position: 'relative', // Importante para posicionar o botão do topo de forma absoluta
+    },
+    topRightButton: {
+        position: 'absolute',
+        top: 50, // Ajuste dependendo da barra de status do seu aparelho
+        right: 20,
+        backgroundColor: '#dc3545', // Vermelho discreto
+        paddingHorizontal: 15,
+        paddingVertical: 8,
+        borderRadius: 6,
+    },
+    topRightButtonText: {
+        color: '#fff',
+        fontSize: 14,
+        fontWeight: 'bold',
     },
     title: {
         fontSize: 24,
-        marginBottom: 20,
         fontWeight: 'bold',
+        marginBottom: 5,
+        marginTop: 40, // Espaço para não bater no botão de cima
+    },
+    subtitle: {
+        fontSize: 14,
+        color: '#666',
+        marginBottom: 25,
+        textAlign: 'center',
     },
     input: {
         width: '100%',
@@ -115,10 +136,11 @@ const styles = StyleSheet.create({
     button: {
         width: '100%',
         height: 50,
-        backgroundColor: '#007AFF',
+        backgroundColor: '#28a745',
         borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
+        marginTop: 10,
     },
     buttonDisabled: {
         backgroundColor: '#a0a0a0',
